@@ -857,7 +857,7 @@
 </head>
 <body>
     <div id="pwaUpdateBanner" style="display:none; position:fixed; top:12px; right:12px; z-index:99999; background:#1e293b; color:#ffffff; padding:10px 16px; border-radius:8px; box-shadow:0 4px 16px rgba(0,0,0,0.3); font-size:13px; font-weight:600; align-items:center; gap:12px; border:1px solid #334155;">
-        <span>⚡ App update available (v1.0.17)!</span>
+        <span>⚡ App update available (v1.0.18)!</span>
         <button type="button" onclick="forceAppUpdate()" style="background:#2563eb; color:#ffffff; border:none; padding:5px 12px; border-radius:6px; cursor:pointer; font-size:12px; font-weight:700;">Update Now</button>
         <button type="button" onclick="document.getElementById('pwaUpdateBanner').style.display='none'" style="background:transparent; color:#94a3b8; border:none; cursor:pointer; font-size:16px; line-height:1; padding:0 4px;" title="Dismiss">&times;</button>
     </div>
@@ -865,7 +865,7 @@
     <div class="container">
         <h1 style="margin-bottom: 10px; font-size: 1.8em; display: flex; align-items: center; gap: 10px;">
             <span>📊 Trade Tracker</span>
-            <span id="appVersionBadge" onclick="forceAppUpdate()" title="Click to reload latest version and clear cache" style="font-size: 0.45em; font-weight: 700; background: #e0e7ff; color: #3730a3; padding: 3px 9px; border-radius: 12px; border: 1px solid #c7d2fe; letter-spacing: 0.5px; vertical-align: middle; cursor: pointer;">v1.0.17</span>
+            <span id="appVersionBadge" onclick="forceAppUpdate()" title="Click to reload latest version and clear cache" style="font-size: 0.45em; font-weight: 700; background: #e0e7ff; color: #3730a3; padding: 3px 9px; border-radius: 12px; border: 1px solid #c7d2fe; letter-spacing: 0.5px; vertical-align: middle; cursor: pointer;">v1.0.18</span>
         </h1>
 
         <!-- Sync Status -->
@@ -2809,9 +2809,9 @@
         </div>
     </div>
 
-    <!-- Close Hedge Modal -->
-    <div id="closeHedgeModal" class="modal">
-        <div class="modal-content" style="max-width:380px;">
+    <!-- Close / Edit Closed Hedge Modal -->
+    <div id="closeHedgeModal" class="modal" onclick="if(event.target===this)closeModal('closeHedgeModal')" style="z-index: 1050;">
+        <div class="modal-content" style="max-width:440px;">
             <div class="modal-header">
                 <h2 id="closeHedgeTitle">Close Hedge</h2>
                 <span class="close" onclick="closeModal('closeHedgeModal')">&times;</span>
@@ -2823,17 +2823,22 @@
                 <div class="form-group" style="grid-column:1/-1;">
                     <label>How was it closed?</label>
                     <select id="closeHedgeType" onchange="updateCloseHedgePreview()" style="padding:8px; width:100%; border:2px solid #e5e7eb; border-radius:6px;">
-                        <option value="expired">Expired Worthless</option>
                         <option value="sold_gain">Closed for Gain</option>
                         <option value="sold_loss">Closed for Partial Loss</option>
+                        <option value="expired">Expired Worthless</option>
                     </select>
+                </div>
+                <div class="form-group" id="closeHedgePerShareRow" style="display:none;">
+                    <label id="closeHedgePerShareLabel">Close Price / Share ($)</label>
+                    <input type="number" id="closeHedgePerShare" placeholder="e.g. 1.80" step="0.01" min="0"
+                           oninput="updateCloseHedgeTotalFromPerShare()" style="padding:8px; width:100%; border:2px solid #e5e7eb; border-radius:6px;">
                 </div>
                 <div class="form-group" style="grid-column:1/-1;" id="closeHedgeProceedsRow">
                     <label id="closeHedgeProceedsLabel">Total proceeds received from selling ($)</label>
-                    <input type="number" id="closeHedgeProceeds" placeholder="e.g. 1800" step="0.01"
-                           oninput="updateCloseHedgePreview()" style="padding:8px; width:100%; border:2px solid #e5e7eb; border-radius:6px;">
-                    <div id="closeHedgeProceedsHint" style="font-size:0.75em; color:#6b7280; margin-top:4px;">Total dollars received for all contracts combined — not per contract.</div>
+                    <input type="number" id="closeHedgeProceeds" placeholder="e.g. 1800" step="0.01" min="0"
+                           oninput="updateCloseHedgePerShareFromTotal()" style="padding:8px; width:100%; border:2px solid #e5e7eb; border-radius:6px;">
                 </div>
+                <div id="closeHedgeProceedsHint" style="grid-column:1/-1; font-size:0.75em; color:#6b7280; margin-top:-6px;">Total dollars received for all contracts combined — not per contract.</div>
                 <div class="form-group">
                     <label>Close Date</label>
                     <input type="date" id="closeHedgeDate" style="padding:8px; width:100%; border:2px solid #e5e7eb; border-radius:6px;">
@@ -2844,7 +2849,12 @@
                 </div>
             </div>
             <div id="closeHedgePreview" style="margin:8px 0; padding:8px; background:#f0f9ff; border-radius:6px; font-size:0.82em;"></div>
-            <button onclick="executeCloseHedge()" class="btn-success" style="width:100%; padding:10px; font-size:0.9em; font-weight:700;">Close Hedge</button>
+            <div id="closeHedgeError" style="display:none; color:#dc2626; font-size:0.82em; font-weight:600; margin-bottom:8px;"></div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" id="closeHedgeSubmitBtn" onclick="executeCloseHedge()" class="btn-success" style="flex:2; min-width:140px; padding:10px; font-size:0.9em; font-weight:700;">Close Hedge</button>
+                <button type="button" id="reopenHedgeBtn" onclick="reopenHedgeFromModal()" class="btn-secondary" style="display:none; flex:1; padding:10px; font-size:0.85em; font-weight:600; background:#fef3c7; color:#92400e; border:1px solid #fcd34d;">Reopen</button>
+                <button type="button" onclick="closeModal('closeHedgeModal')" class="btn-secondary" style="flex:1; padding:10px; font-size:0.85em;">Cancel</button>
+            </div>
         </div>
     </div>
 
@@ -4435,11 +4445,15 @@
                     adjTooltip += '\n\nHedges (cost basis impact):';
                     const initSh = pos.initialShares || pos.shares;
                     pos.hedges.forEach((h, i) => {
-                        const net      = (h.premium || 0) - (h.proceeds || 0);
-                        const perSh    = initSh > 0 ? net / initSh : 0;
-                        const status   = h.closed ? `closed ${h.closeDate || ''}` : h.expiry ? `exp ${h.expiry}` : 'open';
-                        adjTooltip += `\n- Hedge ${i+1}: $${(h.premium||0).toFixed(0)} cost`;
-                        if (h.proceeds) adjTooltip += ` / $${h.proceeds.toFixed(0)} proceeds`;
+                        const isCall = h.optionType === 'call';
+                        const net    = isCall
+                            ? -((h.premium || 0) - (h.closed ? (h.proceeds || 0) : (h.currentPrice || 0)))
+                            : ((h.premium || 0) - (h.proceeds || 0));
+                        const perSh  = initSh > 0 ? net / initSh : 0;
+                        const status = h.closed ? `closed ${h.closeDate || ''}` : h.expiry ? `exp ${h.expiry}` : 'open';
+                        adjTooltip += `\n- ${isCall ? 'Call' : 'Put'} ${i+1}: $${(h.premium||0).toFixed(0)} ${isCall ? 'received' : 'cost'}`;
+                        if (h.closed && h.proceeds) adjTooltip += ` / $${h.proceeds.toFixed(0)} ${isCall ? 'buy-back' : 'proceeds'}`;
+                        else if (isCall && !h.closed && h.currentPrice) adjTooltip += ` / $${h.currentPrice.toFixed(0)} current`;
                         adjTooltip += ` = ${perSh >= 0 ? '+' : ''}$${perSh.toFixed(2)}/sh (${status})`;
                     });
                 }
@@ -8735,13 +8749,14 @@
         function getHedgeTooltip(pos) {
             if (!pos.hedges || pos.hedges.length === 0) return 'No hedges logged — click to add';
             const open = pos.hedges.filter(h => !h.closed);
-            const net  = pos.hedges.reduce((s, h) => s + (h.premium || 0) - (h.proceeds || 0), 0);
+            const initSh = pos.initialShares || pos.shares || 0;
+            const net = initSh > 0 ? getHedgeNetCostPerShare(pos) * initSh : 0;
             return `${open.length} open hedge(s) | Net cost to basis: $${net.toFixed(0)}`;
         }
 
         function updateCallCurrentPrice(posId, hedgeId, value) {
-            const pos   = openPositions.find(p => p.id === posId);
-            const hedge = pos?.hedges?.find(h => h.id === hedgeId);
+            const pos   = openPositions.find(p => p.id === posId || String(p.id) === String(posId));
+            const hedge = pos?.hedges?.find(h => h.id === hedgeId || String(h.id) === String(hedgeId));
             if (!pos || !hedge) return;
             hedge.currentPrice = parseFloat(value) || 0;
             saveToFirebase();
@@ -8755,9 +8770,8 @@
             const net = pos.hedges.reduce((s, h) => {
                 const isCall = h.optionType === 'call';
                 if (isCall) {
-                    // Mark-to-market: basis impact = -(premium received - current call value)
-                    const currentVal = h.closed ? 0 : (h.currentPrice || 0);
-                    return s - (h.premium - currentVal);
+                    const val = h.closed ? (h.proceeds || 0) : (h.currentPrice || 0);
+                    return s - ((h.premium || 0) - val);
                 } else {
                     return s + (h.premium || 0) - (h.proceeds || 0);
                 }
@@ -8798,14 +8812,12 @@
 
         function updateHedgePreview(pos) { updateHedgePreviewDisplay(); }
 
-        function updateHedgePreview(pos) { updateHedgePreviewDisplay(); }
-
         function openHedgeModal(posId) {
-            const pos = openPositions.find(p => p.id === posId);
+            const pos = openPositions.find(p => p.id === posId || String(p.id) === String(posId));
             if (!pos) return;
             document.getElementById('hedgePosId').value     = posId;
             document.getElementById('hedgeModalSymbol').textContent = pos.symbol;
-            document.getElementById('hedgeDate').value      = new Date().toISOString().split('T')[0];
+            document.getElementById('hedgeDate').value      = getTodayLocal();
             document.getElementById('hedgePremium').value   = '';
             document.getElementById('hedgePremiumPerShareNew').value = '';
             document.getElementById('hedgeContractsNew').value = Math.max(1, Math.round((pos.initialShares || pos.shares) / 100));
@@ -8821,6 +8833,7 @@
 
         function renderExistingHedges(pos) {
             const el = document.getElementById('hedgeExistingList');
+            if (!el) return;
             if (!pos.hedges || pos.hedges.length === 0) { el.innerHTML = ''; return; }
             const today = new Date();
             el.innerHTML = '<div style="font-size:0.8em; font-weight:700; color:#374151; margin-bottom:8px; text-transform:uppercase; letter-spacing:0.5px;">Logged Options</div>' +
@@ -8833,16 +8846,23 @@
                     const border    = h.closed ? '#e5e7eb' : isExpired ? '#fca5a5' : isSoon ? '#fde68a' : (isCall ? '#e9d5ff' : '#86efac');
                     const status    = h.closed ? 'Closed' : isExpired ? 'EXPIRED' : isSoon ? `${daysLeft}d left` : daysLeft !== null ? `${daysLeft}d` : 'Open';
                     const statusColor = h.closed ? '#6b7280' : isExpired ? '#dc2626' : isSoon ? '#92400e' : (isCall ? '#7c3aed' : '#15803d');
-                    // For calls: net basis impact = -(premium - currentCallPrice)
-                    // currentCallPrice defaults to 0 if closed/expired, else use stored value
-                    const currentCallPrice = h.closed ? 0 : (h.currentPrice || 0);
+                    const initSh    = pos.initialShares || pos.shares || 1;
+                    const currentCallPrice = h.closed ? (h.proceeds || 0) : (h.currentPrice || 0);
                     const netBasisImpact = isCall
-                        ? -(h.premium - currentCallPrice) / (pos.initialShares || pos.shares)   // negative = basis reduction
-                        : ((h.premium || 0) - (h.proceeds || 0)) / (pos.initialShares || pos.shares); // positive = basis increase
-                    const callPnL = isCall ? (h.premium - currentCallPrice) : null; // positive = working for you
+                        ? -((h.premium || 0) - currentCallPrice) / initSh
+                        : ((h.premium || 0) - (h.proceeds || 0)) / initSh;
+                    const callPnL = isCall ? ((h.premium || 0) - currentCallPrice) : null;
                     const typeLabel = isCall ? 'Call (sold)' : 'Put (bought)';
                     const costLabel = isCall ? 'Premium received' : 'Cost';
                     const costColor = isCall ? '#15803d' : '#dc2626';
+                    const isExpiredClose = h.closed && h.closeType === 'expired';
+                    const closeAmountText = h.closed
+                        ? (isExpiredClose
+                            ? 'Expired worthless'
+                            : (isCall
+                                ? `Bought back: <strong style="color:#374151;">$${(h.proceeds || 0).toFixed(2)}</strong>`
+                                : `Sold for: <strong style="color:#15803d;">$${(h.proceeds || 0).toFixed(2)}</strong>`))
+                        : '';
                     return `<div style="padding:10px; background:${bg}; border:2px solid ${border}; border-radius:8px; margin-bottom:8px; font-size:0.82em;">
                         <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
                             <strong>${pos.symbol} ${typeLabel}${h.strike ? ' $'+h.strike : ''}${h.contracts ? ' x'+h.contracts : ''}${h.expiry ? ' exp '+h.expiry : ''}</strong>
@@ -8850,8 +8870,9 @@
                         </div>
                         <div style="color:#6b7280; margin-bottom:${isCall && !h.closed ? '8px' : '0'};">
                             ${costLabel}: <strong style="color:${costColor};">$${(h.premium||0).toFixed(2)}</strong>
+                            ${h.closed && closeAmountText ? ` · ${closeAmountText}` : ''}
                             ${isCall && !h.closed ? `· Current value: <strong style="color:${currentCallPrice > h.premium ? '#dc2626' : '#15803d'};">$${currentCallPrice.toFixed(2)}</strong>` : ''}
-                            ${isCall && !h.closed ? `· P&L: <strong style="color:${callPnL >= 0 ? '#15803d' : '#dc2626'};">${callPnL >= 0 ? '+' : ''}$${callPnL.toFixed(2)}</strong>` : ''}
+                            ${isCall ? ` · P&L: <strong style="color:${callPnL >= 0 ? '#15803d' : '#dc2626'};">${callPnL >= 0 ? '+' : ''}$${callPnL.toFixed(2)}</strong>` : ''}
                             · Basis: <strong style="color:${netBasisImpact <= 0 ? '#15803d' : '#dc2626'};">${netBasisImpact <= 0 ? '' : '+'}$${netBasisImpact.toFixed(2)}/sh</strong>
                             ${h.notes ? ` · <em>${h.notes}</em>` : ''}
                         </div>
@@ -8865,7 +8886,14 @@
                         ${!h.closed ? `<div style="display:flex; gap:6px;">
                             <button onclick="openCloseHedgeModal(${pos.id}, ${h.id})" class="btn-danger" style="padding:3px 10px; font-size:0.78em;">${isExpired ? 'Mark Expired' : 'Close / Expire'}</button>
                             <button onclick="deleteHedge(${pos.id}, ${h.id})" style="padding:3px 8px; font-size:0.78em; background:none; border:1px solid #e5e7eb; border-radius:4px; cursor:pointer; color:#6b7280;">Delete</button>
-                        </div>` : `<div style="margin-top:4px; font-size:0.75em; color:#6b7280;">Closed ${h.closeDate||''} ${h.closeNotes ? '· '+h.closeNotes : ''}</div>`}
+                        </div>` : `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-top:6px;">
+                            <div style="font-size:0.78em; color:#4b5563;">Closed ${h.closeDate||''}${h.closeNotes ? ' · <em>'+h.closeNotes+'</em>' : ''}</div>
+                            <div style="display:flex; gap:6px;">
+                                <button onclick="openCloseHedgeModal(${pos.id}, ${h.id})" class="btn-secondary" style="padding:3px 10px; font-size:0.78em;">Edit Close</button>
+                                <button onclick="reopenHedge(${pos.id}, ${h.id})" style="padding:3px 8px; font-size:0.78em; background:#fef3c7; border:1px solid #fcd34d; border-radius:4px; cursor:pointer; color:#92400e;">Reopen</button>
+                                <button onclick="deleteHedge(${pos.id}, ${h.id})" style="padding:3px 8px; font-size:0.78em; background:none; border:1px solid #e5e7eb; border-radius:4px; cursor:pointer; color:#6b7280;">Delete</button>
+                            </div>
+                        </div>`}
                     </div>`;
                 }).join('');
         }
@@ -8881,7 +8909,7 @@
             const notes     = document.getElementById('hedgeNotes').value;
             const optType   = document.getElementById('hedgeOptionType')?.value || 'put';
             if (!premium || !date) { alert('Please enter total amount and date'); return; }
-            const pos = openPositions.find(p => p.id === posId);
+            const pos = openPositions.find(p => p.id === posId || String(p.id) === String(posId));
             if (!pos) return;
             if (!pos.hedges) pos.hedges = [];
             pos.hedges.push({ id: Date.now(), action: 'buy', optionType: optType, premium, perShare, contracts, strike, expiry, date, notes, closed: false, proceeds: 0 });
@@ -8890,112 +8918,221 @@
             updateAllDisplays();
         }
 
+        function getActiveCloseHedgeContext() {
+            const rawPosId   = document.getElementById('closeHedgePosId').value;
+            const rawHedgeId = document.getElementById('closeHedgeId').value;
+            const posId      = parseInt(rawPosId);
+            const hedgeId    = parseInt(rawHedgeId);
+            const pos        = openPositions.find(p => p.id === posId || String(p.id) === String(rawPosId));
+            const hedge      = pos?.hedges?.find(h => h.id === hedgeId || String(h.id) === String(rawHedgeId));
+            return { pos, hedge };
+        }
+
+        function updateCloseHedgeTotalFromPerShare() {
+            const { hedge } = getActiveCloseHedgeContext();
+            const perShare = parseFloat(document.getElementById('closeHedgePerShare')?.value);
+            const contracts = hedge?.contracts ? parseInt(hedge.contracts) : 0;
+            if (!isNaN(perShare) && contracts > 0) {
+                document.getElementById('closeHedgeProceeds').value = (Math.abs(perShare) * contracts * 100).toFixed(2);
+            }
+            updateCloseHedgePreview();
+        }
+
+        function updateCloseHedgePerShareFromTotal() {
+            const { hedge } = getActiveCloseHedgeContext();
+            const total = parseFloat(document.getElementById('closeHedgeProceeds')?.value);
+            const contracts = hedge?.contracts ? parseInt(hedge.contracts) : 0;
+            const perShareEl = document.getElementById('closeHedgePerShare');
+            if (perShareEl && contracts > 0) {
+                perShareEl.value = !isNaN(total) ? parseFloat((Math.abs(total) / (contracts * 100)).toFixed(4)) : '';
+            }
+            updateCloseHedgePreview();
+        }
+
         function openCloseHedgeModal(posId, hedgeId) {
-            const pos   = openPositions.find(p => p.id === posId);
-            const hedge = pos?.hedges?.find(h => h.id === hedgeId);
+            const pos   = openPositions.find(p => p.id === posId || String(p.id) === String(posId));
+            const hedge = pos?.hedges?.find(h => h.id === hedgeId || String(h.id) === String(hedgeId));
             if (!pos || !hedge) return;
-            const isCall = hedge.optionType === 'call';
+            const isCall    = hedge.optionType === 'call';
+            const wasClosed = Boolean(hedge.closed);
 
             document.getElementById('closeHedgePosId').value = posId;
             document.getElementById('closeHedgeId').value    = hedgeId;
-            document.getElementById('closeHedgeDate').value  = new Date().toISOString().split('T')[0];
-            document.getElementById('closeHedgeNotes').value = '';
-            document.getElementById('closeHedgeProceeds').value = '';
-            document.getElementById('closeHedgeTitle').textContent =
-                `Close ${isCall ? 'Covered Call' : 'Put Hedge'} — ${pos.symbol}${hedge.strike ? ' $'+hedge.strike : ''}`;
 
             const daysLeft  = hedge.expiry ? Math.round((new Date(hedge.expiry) - new Date()) / (1000*60*60*24)) : null;
             const isExpired = daysLeft !== null && daysLeft < 0;
 
-            // Summary shows what was originally received/paid
-            document.getElementById('closeHedgeSummary').innerHTML = isCall
-                ? `Premium received: <strong>$${hedge.premium.toFixed(2)}</strong>${hedge.expiry ? ' · Expiry: '+hedge.expiry : ''}` +
-                  (isExpired ? ' <span style="color:#dc2626; font-weight:700;">(EXPIRED)</span>' : daysLeft !== null ? ` (${daysLeft}d remaining)` : '')
-                : `Cost paid: <strong>$${hedge.premium.toFixed(2)}</strong>${hedge.expiry ? ' · Expiry: '+hedge.expiry : ''}` +
-                  (isExpired ? ' <span style="color:#dc2626; font-weight:700;">(EXPIRED)</span>' : daysLeft !== null ? ` (${daysLeft}d remaining)` : '');
+            const typeSelect = document.getElementById('closeHedgeType');
+            const proceedsEl = document.getElementById('closeHedgeProceeds');
+            const perShareEl = document.getElementById('closeHedgePerShare');
+            const dateEl     = document.getElementById('closeHedgeDate');
+            const notesEl    = document.getElementById('closeHedgeNotes');
 
-            // Update field label based on type
+            if (wasClosed) {
+                typeSelect.value = hedge.closeType || ((hedge.proceeds || 0) > 0 ? 'sold_gain' : 'expired');
+                dateEl.value     = hedge.closeDate || getTodayLocal();
+                notesEl.value    = hedge.closeNotes || '';
+                const savedAmt   = (typeSelect.value === 'expired' && !(hedge.proceeds > 0))
+                    ? ''
+                    : (hedge.proceeds !== undefined && hedge.proceeds !== null ? Number(hedge.proceeds) : '');
+                proceedsEl.value = savedAmt;
+                if (perShareEl) {
+                    perShareEl.value = (hedge.contracts > 0 && savedAmt !== '' && !isNaN(savedAmt))
+                        ? parseFloat((savedAmt / (hedge.contracts * 100)).toFixed(4))
+                        : '';
+                }
+            } else {
+                typeSelect.value = isExpired ? 'expired' : 'sold_gain';
+                dateEl.value     = getTodayLocal();
+                notesEl.value    = '';
+                proceedsEl.value = '';
+                if (perShareEl) perShareEl.value = '';
+            }
+
+            document.getElementById('closeHedgeTitle').textContent =
+                `${wasClosed ? 'Edit Closed' : 'Close'} ${isCall ? 'Covered Call' : 'Put Hedge'} — ${pos.symbol}${hedge.strike ? ' $'+hedge.strike : ''}`;
+
+            // Summary shows what was originally received/paid
+            document.getElementById('closeHedgeSummary').innerHTML = (isCall
+                ? `Premium received: <strong>$${(hedge.premium||0).toFixed(2)}</strong>${hedge.contracts ? ' · '+hedge.contracts+' contracts' : ''}${hedge.expiry ? ' · Expiry: '+hedge.expiry : ''}` +
+                  (!wasClosed && isExpired ? ' <span style="color:#dc2626; font-weight:700;">(EXPIRED)</span>' : !wasClosed && daysLeft !== null ? ` (${daysLeft}d remaining)` : '')
+                : `Cost paid: <strong>$${(hedge.premium||0).toFixed(2)}</strong>${hedge.contracts ? ' · '+hedge.contracts+' contracts' : ''}${hedge.expiry ? ' · Expiry: '+hedge.expiry : ''}` +
+                  (!wasClosed && isExpired ? ' <span style="color:#dc2626; font-weight:700;">(EXPIRED)</span>' : !wasClosed && daysLeft !== null ? ` (${daysLeft}d remaining)` : ''));
+
+            // Update field labels based on type
+            const perShareLabel = document.getElementById('closeHedgePerShareLabel');
             const proceedsLabel = document.getElementById('closeHedgeProceedsLabel');
             const proceedsHint  = document.getElementById('closeHedgeProceedsHint');
-            if (proceedsLabel) proceedsLabel.textContent = isCall
-                ? 'Buy-back cost ($) — what you paid to close the call'
-                : 'Total proceeds received from selling ($)';
-            if (proceedsHint) proceedsHint.textContent = isCall
-                ? 'Enter the total dollars you paid to buy back all contracts. Must be positive.'
-                : 'Total dollars received for all contracts combined — not per contract.';
+            if (perShareLabel) perShareLabel.textContent = isCall ? 'Buy-back / Share ($)' : 'Close Price / Share ($)';
+            if (proceedsLabel) proceedsLabel.textContent = hedge.contracts > 0
+                ? (isCall ? 'Total Buy-back Cost ($)' : 'Total Proceeds ($)')
+                : (isCall ? 'Buy-back cost ($) — what you paid to close the call' : 'Total proceeds received from selling ($)');
+            if (proceedsHint) proceedsHint.textContent = hedge.contracts > 0
+                ? (isCall ? 'Enter per-share buy-back or total dollars paid across all contracts.' : 'Enter per-share close price or total dollars received across all contracts.')
+                : (isCall ? 'Enter the total dollars you paid to buy back all contracts. Must be positive.' : 'Total dollars received for all contracts combined — not per contract.');
 
-            if (isExpired) document.getElementById('closeHedgeType').value = 'expired';
-            document.getElementById('closeHedgeProceedsRow').style.display = isExpired ? 'none' : 'block';
+            const submitBtn = document.getElementById('closeHedgeSubmitBtn');
+            const reopenBtn = document.getElementById('reopenHedgeBtn');
+            if (submitBtn) submitBtn.textContent = wasClosed ? '💾 Save Close Changes' : 'Close Hedge';
+            if (reopenBtn) reopenBtn.style.display = wasClosed ? 'inline-block' : 'none';
+
+            const errEl = document.getElementById('closeHedgeError');
+            if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
+
             updateCloseHedgePreview();
-            closeModal('hedgeModal');
             document.getElementById('closeHedgeModal').style.display = 'block';
         }
 
         function updateCloseHedgePreview() {
-            const type     = document.getElementById('closeHedgeType').value;
-            const amount   = Math.abs(parseFloat(document.getElementById('closeHedgeProceeds').value) || 0); // always positive
-            document.getElementById('closeHedgeProceedsRow').style.display = type === 'expired' ? 'none' : 'block';
-            const posId   = parseInt(document.getElementById('closeHedgePosId').value);
-            const hedgeId = parseInt(document.getElementById('closeHedgeId').value);
-            const pos     = openPositions.find(p => p.id === posId);
-            const hedge   = pos?.hedges?.find(h => h.id === hedgeId);
+            const type        = document.getElementById('closeHedgeType').value;
+            const amount      = Math.abs(parseFloat(document.getElementById('closeHedgeProceeds').value) || 0); // always positive
+            const { pos, hedge } = getActiveCloseHedgeContext();
+            const showAmounts = type !== 'expired';
+            const hasContracts = Boolean(hedge?.contracts && hedge.contracts > 0);
+            const perShareRow = document.getElementById('closeHedgePerShareRow');
+            const proceedsRow = document.getElementById('closeHedgeProceedsRow');
+            const hintRow     = document.getElementById('closeHedgeProceedsHint');
+
+            if (perShareRow) perShareRow.style.display = (showAmounts && hasContracts) ? 'block' : 'none';
+            if (proceedsRow) {
+                proceedsRow.style.display = showAmounts ? 'block' : 'none';
+                proceedsRow.style.gridColumn = hasContracts ? 'auto' : '1 / -1';
+            }
+            if (hintRow) hintRow.style.display = showAmounts ? 'block' : 'none';
+
             if (!pos || !hedge) return;
             const isCall  = hedge.optionType === 'call';
             const initSh  = pos.initialShares || pos.shares;
 
-            let netImpact, preview;
+            let preview;
             if (type === 'expired') {
-                netImpact = isCall ? -hedge.premium : hedge.premium; // call: full premium kept; put: full cost stays
                 preview = isCall
-                    ? `Call expired worthless — full $${hedge.premium.toFixed(2)} premium stays as basis reduction (-$${(hedge.premium/initSh).toFixed(2)}/sh).`
-                    : `Put expired worthless — full $${hedge.premium.toFixed(2)} cost stays in basis (+$${(hedge.premium/initSh).toFixed(2)}/sh).`;
+                    ? `Call expired worthless — full $${(hedge.premium||0).toFixed(2)} premium stays as basis reduction (-$${((hedge.premium||0)/initSh).toFixed(2)}/sh).`
+                    : `Put expired worthless — full $${(hedge.premium||0).toFixed(2)} cost stays in basis (+$${((hedge.premium||0)/initSh).toFixed(2)}/sh).`;
             } else if (isCall) {
-                // Call buy-back: you received premium, paid buy-back cost
-                // Net P&L on call = premium received - buy-back cost
-                const callPnL   = hedge.premium - amount;
-                const perSh     = callPnL / initSh;
+                const callPnL = (hedge.premium || 0) - amount;
+                const perSh   = callPnL / initSh;
                 preview = callPnL >= 0
-                    ? `Call closed at a gain of $${callPnL.toFixed(2)} (received $${hedge.premium.toFixed(2)}, paid $${amount.toFixed(2)} to close). Basis reduces by $${Math.abs(perSh).toFixed(2)}/sh.`
-                    : `Call closed at a loss of $${Math.abs(callPnL).toFixed(2)} (received $${hedge.premium.toFixed(2)}, paid $${amount.toFixed(2)} to close). Basis increases by $${Math.abs(perSh).toFixed(2)}/sh.`;
+                    ? `Call closed at a gain of $${callPnL.toFixed(2)} (received $${(hedge.premium||0).toFixed(2)}, paid $${amount.toFixed(2)} to close). Basis reduces by $${Math.abs(perSh).toFixed(2)}/sh.`
+                    : `Call closed at a loss of $${Math.abs(callPnL).toFixed(2)} (received $${(hedge.premium||0).toFixed(2)}, paid $${amount.toFixed(2)} to close). Basis increases by $${Math.abs(perSh).toFixed(2)}/sh.`;
             } else {
-                // Put sold for proceeds
-                const netCost = hedge.premium - amount;
+                const netCost = (hedge.premium || 0) - amount;
                 const perSh   = netCost / initSh;
-                preview = `Net put cost: $${netCost.toFixed(2)} (+$${perSh.toFixed(2)}/sh to basis).`;
+                preview = `Net put cost: $${netCost.toFixed(2)} (${perSh >= 0 ? '+' : '-'}$${Math.abs(perSh).toFixed(2)}/sh to basis).`;
             }
             document.getElementById('closeHedgePreview').innerHTML = preview;
         }
 
         function executeCloseHedge() {
-            const posId    = parseInt(document.getElementById('closeHedgePosId').value);
-            const hedgeId  = parseInt(document.getElementById('closeHedgeId').value);
-            const type     = document.getElementById('closeHedgeType').value;
-            // Always use absolute value — negative entries are user error
-            const amount   = type === 'expired' ? 0 : Math.abs(parseFloat(document.getElementById('closeHedgeProceeds').value) || 0);
-            const date     = document.getElementById('closeHedgeDate').value;
-            const notes    = document.getElementById('closeHedgeNotes').value;
-            const pos      = openPositions.find(p => p.id === posId);
-            const hedge    = pos?.hedges?.find(h => h.id === hedgeId);
+            const type         = document.getElementById('closeHedgeType').value;
+            const rawProceeds  = parseFloat(document.getElementById('closeHedgeProceeds').value);
+            const date         = document.getElementById('closeHedgeDate').value;
+            const notes        = document.getElementById('closeHedgeNotes').value;
+            const errEl        = document.getElementById('closeHedgeError');
+            const { pos, hedge } = getActiveCloseHedgeContext();
             if (!pos || !hedge) return;
 
-            hedge.closed    = true;
-            hedge.proceeds  = amount;  // for calls: buy-back cost; for puts: sale proceeds
-            hedge.closeType = type;
-            hedge.closeDate = date;
-            hedge.closeNotes = notes;
+            if (type !== 'expired' && isNaN(rawProceeds)) {
+                if (errEl) {
+                    errEl.textContent = 'Please enter a closing amount (or choose Expired Worthless).';
+                    errEl.style.display = 'block';
+                }
+                return;
+            }
+            if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
+
+            const wasClosed = Boolean(hedge.closed);
+            const amount    = type === 'expired' ? 0 : Math.abs(rawProceeds);
+
+            hedge.closed       = true;
+            hedge.proceeds     = amount;  // for calls: buy-back cost; for puts: sale proceeds
+            hedge.closeType    = type;
+            hedge.closeDate    = date;
+            hedge.closeNotes   = notes;
             hedge.currentPrice = 0;   // clear mark-to-market since it's closed
 
             closeModal('closeHedgeModal');
             saveToFirebase();
             updateAllDisplays();
+            renderExistingHedges(pos);
+
+            const toast = document.createElement('div');
+            toast.style.cssText = 'position:fixed;bottom:30px;right:30px;background:#10b981;color:white;padding:12px 20px;border-radius:8px;font-weight:700;font-size:0.9em;z-index:9999;box-shadow:0 4px 12px rgba(0,0,0,0.2);';
+            toast.textContent = wasClosed ? `✅ Updated closed ${pos.symbol} option` : `✅ Closed ${pos.symbol} option`;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+
+        function reopenHedge(posId, hedgeId) {
+            const pos   = openPositions.find(p => p.id === posId || String(p.id) === String(posId));
+            const hedge = pos?.hedges?.find(h => h.id === hedgeId || String(h.id) === String(hedgeId));
+            if (!pos || !hedge) return;
+
+            hedge.closed     = false;
+            hedge.proceeds   = 0;
+            hedge.closeType  = null;
+            hedge.closeDate  = null;
+            hedge.closeNotes = '';
+
+            saveToFirebase();
+            updateAllDisplays();
+            renderExistingHedges(pos);
+        }
+
+        function reopenHedgeFromModal() {
+            const rawPosId   = document.getElementById('closeHedgePosId').value;
+            const rawHedgeId = document.getElementById('closeHedgeId').value;
+            reopenHedge(rawPosId, rawHedgeId);
+            closeModal('closeHedgeModal');
         }
 
         function deleteHedge(posId, hedgeId) {
-            const pos = openPositions.find(p => p.id === posId);
+            const pos = openPositions.find(p => p.id === posId || String(p.id) === String(posId));
             if (!pos) return;
-            pos.hedges = pos.hedges.filter(h => h.id !== hedgeId);
+            pos.hedges = pos.hedges.filter(h => h.id !== hedgeId && String(h.id) !== String(hedgeId));
             saveToFirebase();
             updateAllDisplays();
+            renderExistingHedges(pos);
         }
 
         // ── Calculator Settings Helper ────────────────────────────────────────
