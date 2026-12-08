@@ -857,7 +857,7 @@
 </head>
 <body>
     <div id="pwaUpdateBanner" style="display:none; position:fixed; top:12px; right:12px; z-index:99999; background:#1e293b; color:#ffffff; padding:10px 16px; border-radius:8px; box-shadow:0 4px 16px rgba(0,0,0,0.3); font-size:13px; font-weight:600; align-items:center; gap:12px; border:1px solid #334155;">
-        <span>⚡ App update available (v1.0.18)!</span>
+        <span>⚡ App update available (v1.0.19)!</span>
         <button type="button" onclick="forceAppUpdate()" style="background:#2563eb; color:#ffffff; border:none; padding:5px 12px; border-radius:6px; cursor:pointer; font-size:12px; font-weight:700;">Update Now</button>
         <button type="button" onclick="document.getElementById('pwaUpdateBanner').style.display='none'" style="background:transparent; color:#94a3b8; border:none; cursor:pointer; font-size:16px; line-height:1; padding:0 4px;" title="Dismiss">&times;</button>
     </div>
@@ -865,7 +865,7 @@
     <div class="container">
         <h1 style="margin-bottom: 10px; font-size: 1.8em; display: flex; align-items: center; gap: 10px;">
             <span>📊 Trade Tracker</span>
-            <span id="appVersionBadge" onclick="forceAppUpdate()" title="Click to reload latest version and clear cache" style="font-size: 0.45em; font-weight: 700; background: #e0e7ff; color: #3730a3; padding: 3px 9px; border-radius: 12px; border: 1px solid #c7d2fe; letter-spacing: 0.5px; vertical-align: middle; cursor: pointer;">v1.0.18</span>
+            <span id="appVersionBadge" onclick="forceAppUpdate()" title="Click to reload latest version and clear cache" style="font-size: 0.45em; font-weight: 700; background: #e0e7ff; color: #3730a3; padding: 3px 9px; border-radius: 12px; border: 1px solid #c7d2fe; letter-spacing: 0.5px; vertical-align: middle; cursor: pointer;">v1.0.19</span>
         </h1>
 
         <!-- Sync Status -->
@@ -11839,7 +11839,7 @@
 
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./service-worker.js')
+                navigator.serviceWorker.register('./service-worker.js', { updateViaCache: 'none' })
                     .then(registration => {
                         console.log('✅ PWA: Service Worker registered successfully');
 
@@ -11863,8 +11863,15 @@
                             }
                         });
 
-                        // Check for updates every time the page loads
-                        registration.update();
+                        const checkForSwUpdate = () => registration.update().catch(() => {});
+
+                        // Check for updates on load, when app returns to foreground, and every 15 minutes
+                        checkForSwUpdate();
+                        document.addEventListener('visibilitychange', () => {
+                            if (document.visibilityState === 'visible') checkForSwUpdate();
+                        });
+                        window.addEventListener('pageshow', checkForSwUpdate);
+                        setInterval(checkForSwUpdate, 15 * 60 * 1000);
                     })
                     .catch(error => {
                         console.log('PWA: Service Worker registration failed:', error);
